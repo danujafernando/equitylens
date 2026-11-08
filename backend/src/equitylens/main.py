@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from equitylens.api.router import api_router
 from equitylens.core.database import engine
 
 app = FastAPI(
@@ -8,6 +9,8 @@ app = FastAPI(
     description="AI-powered equity research and financial analysis platform",
     version="0.1.0",
 )
+
+app.include_router(api_router, prefix="/api")
 
 @app.get("/")
 async def root():

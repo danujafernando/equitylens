@@ -4,6 +4,7 @@ from equitylens.api.v1 import (
     companies,
     financial_periods,
     markets,
+    documents
 )
 
 api_router = APIRouter()
@@ -24,3 +25,5 @@ api_router.include_router(
     financial_periods.router,
     tags=["Financial Periods"],
 )
+
+api_router.include_router(documents.router)

@@ -24,7 +24,7 @@ async def save_pdf(
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     filename = f"{uuid4().hex}.pdf"
-    destination = upload / filename
+    destination = upload_dir / filename
 
     sha256 = hashlib.sha256()
     file_size = 0

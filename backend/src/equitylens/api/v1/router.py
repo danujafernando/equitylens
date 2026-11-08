@@ -1,6 +1,10 @@
 from fastapi import APIRouter
 
-from equitylens.api.v1 import companies, markets
+from equitylens.api.v1 import (
+    companies,
+    financial_periods,
+    markets,
+)
 
 api_router = APIRouter()
 
@@ -14,4 +18,9 @@ api_router.include_router(
     companies.router,
     prefix="/companies",
     tags=["Companies"],
+)
+
+api_router.include_router(
+    financial_periods.router,
+    tags=["Financial Periods"],
 )

@@ -1,4 +1,7 @@
 from fastapi import FastAPI
+from sqlalchemy import text
+
+from equitylens.core.database import engine
 
 app = FastAPI(
     title="EquityLens API",
@@ -19,4 +22,14 @@ async def health_check():
     return {
         "status": "healthy",
         "application": "EquityLens",
+    }
+
+@app.get("/health/database")
+def database_health():
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
+
+    return {
+        "status": "connected",
+        "database": "PostgreSQL",
     }

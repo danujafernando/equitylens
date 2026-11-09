@@ -2,6 +2,7 @@
 import type { Market } from "@/types/market";
 import type { Company } from "@/types/company";
 import type { FinancialPeriod } from "@/types/financial-period";
+import type { CompanyDocument } from "@/types/document";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -52,4 +53,67 @@ export function getFinancialPeriods(
   return apiRequest<FinancialPeriod[]>(
     `/companies/${companyId}/periods`
   );
+}
+
+export function getCompanyDocuments(
+  companyId: number
+): Promise<CompanyDocument[]> {
+  return apiRequest<CompanyDocument[]>(
+    `/companies/${companyId}/documents`
+  );
+}
+
+export async function uploadCompanyDocument(
+  companyId: number,
+  data: {
+    documentType: string;
+    title: string;
+    financialPeriodId?: number;
+    file: File;
+  }
+): Promise<CompanyDocument> {
+  const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+  if (!API_URL) {
+    throw new Error("NEXT_PUBLIC_API_URL is not configured.");
+  }
+
+  const formData = new FormData();
+  formData.append("document_type", data.documentType);
+  formData.append("title", data.title);
+  formData.append("file", data.file);
+
+  if (data.financialPeriodId !== undefined) {
+    formData.append(
+      "financial_period_id",
+      String(data.financialPeriodId)
+    );
+  }
+
+  const response = await fetch(
+    `${API_URL}/companies/${companyId}/documents`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new Error(
+      error?.detail ?? `Upload failed: ${response.status}`
+    );
+  }
+
+  return response.json() as Promise<CompanyDocument>;
+}
+
+export function getDocumentDownloadUrl(documentId: number): string {
+  const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+  if (!API_URL) {
+    throw new Error("NEXT_PUBLIC_API_URL is not configured.");
+  }
+
+  return `${API_URL}/documents/${documentId}/download`;
 }

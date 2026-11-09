@@ -1,6 +1,7 @@
 
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -22,8 +23,19 @@ const navigation = [
 ];
 
 export default function Sidebar() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<SidebarContent pathname={null} />}>
+      <SidebarWithPathname />
+    </Suspense>
+  );
+}
 
+function SidebarWithPathname() {
+  const pathname = usePathname();
+  return <SidebarContent pathname={pathname} />;
+}
+
+function SidebarContent({ pathname }: { pathname: string | null }) {
   return (
     <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-950 text-slate-300">
       <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">

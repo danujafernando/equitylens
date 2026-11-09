@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -38,23 +39,23 @@ async def upload_company_document(
     company = db.get(Company, company_id)
 
     if not company:
-        raise HTTPException(status_code=404, detail="Company not found.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
 
     if document_type not in ALLOWED_DOCUMENT_TYPES:
         raise HTTPException(
-            status_code=422,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid document type.",
         )
 
     title = title.strip()
     if not title:
-        raise HTTPException(status_code=422, detail="Title is required.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Title is required.")
 
     original_filename = Path(file.filename or "report.pdf").name
 
     if len(original_filename) > 255:
         raise HTTPException(
-            status_code=422,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Filename must not exceed 255 characters.",
         )
 
@@ -63,7 +64,7 @@ async def upload_company_document(
 
         if not period or period.company_id != company_id:
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail="Financial period not found for this company.",
             )
 
@@ -75,7 +76,7 @@ async def upload_company_document(
             max_size_mb=settings.MAX_UPLOAD_SIZE_MB,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     physical_path = settings.STORAGE_DIR / saved_file["storage_path"]
 
@@ -90,7 +91,7 @@ async def upload_company_document(
         if existing_document:
             physical_path.unlink(missing_ok=True)
             raise HTTPException(
-                status_code=409,
+                status_code=status.HTTP_409_CONFLICT,
                 detail="This document has already been uploaded for this company.",
             )
 
@@ -119,10 +120,69 @@ async def upload_company_document(
         db.rollback()
         physical_path.unlink(missing_ok=True)
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Could not save document metadata.",
         ) from exc
     except Exception:
         db.rollback()
         physical_path.unlink(missing_ok=True)
         raise
+
+@router.get(
+    "/companies/{company_id}/documents",
+    response_model=list[DocumentResponse]
+)
+def list_company_documents(
+    company_id: int,
+    db: Session = Depends(get_db)
+):
+    company = db.get(Company, company_id)
+
+    if not company:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Company not found.",
+        )
+
+    documents = db.scalars(
+        select(Document)
+        .where(Document.company_id == company_id)
+        .order_by(Document.uploaded_at.desc())
+    ).all()
+
+    return documents
+
+@router.get("/documents/{document_id}/download")
+def download_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+):
+    document = db.get(Document, document_id)
+
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    storage_root = settings.STORAGE_DIR.resolve()
+    file_path = (storage_root / document.storage_path).resolve()
+
+    #Prevent paths outside the configured storage directory.
+    if not file_path.is_relative_to(storage_root):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid document storage path.",
+        )
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document file not found in storage.",
+        )
+
+    return FileResponse(
+        path=file_path,
+        media_type="application/pdf",
+        filename=document.original_filename
+    )
